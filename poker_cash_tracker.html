@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poker Cash Tracker</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17212b;--muted:#647282;--line:#dce2e8;--accent:#145c49;--accent2:#e7f2ee;--red:#a73535;--amber:#8b5a12;--shadow:0 8px 24px rgba(20,35,50,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:#102f29;color:white;padding:28px 20px}header .wrap,main{max-width:1050px;margin:auto}h1{font-size:clamp(25px,4vw,34px);margin:0 0 5px}header p{margin:0;color:#d4e5df}
+main{padding:22px 16px 50px}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:20px;margin:0 0 16px;box-shadow:var(--shadow)}
+h2{font-size:19px;margin:0 0 14px}.sub{color:var(--muted);font-size:13px;margin:-7px 0 15px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field label{display:block;font-weight:650;font-size:13px;margin:0 0 5px}.field input,.field select,input[type=number]{width:100%;padding:11px 12px;border:1px solid #cbd4dc;border-radius:9px;font:inherit;background:#fff;color:var(--ink)}
+.players{display:grid;gap:9px}.player{display:grid;grid-template-columns:minmax(130px,1.4fr) minmax(120px,1fr) minmax(120px,1fr) auto;gap:9px;align-items:end;padding:12px;background:#f8fafb;border:1px solid var(--line);border-radius:11px}
+.player .field label{font-size:12px}.remove{border:1px solid #e1caca;background:#fff;color:var(--red);border-radius:8px;padding:10px 12px;cursor:pointer}
+button{border:0;border-radius:9px;padding:11px 15px;font:inherit;font-weight:700;cursor:pointer}.primary{background:var(--accent);color:white}.secondary{background:var(--accent2);color:var(--accent)}.ghost{background:#eef1f4;color:#263543}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.metric{background:#f7f9fa;border:1px solid var(--line);padding:13px;border-radius:11px}.metric small{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:21px;margin-top:4px;overflow-wrap:anywhere}
+.notice{padding:12px 14px;border-radius:10px;margin:12px 0;font-size:14px}.info{background:#eef4f8;color:#314c60}.warn{background:#fff4df;color:#70480e}.good{background:#e9f5ef;color:#18563e}.bad{background:#faecec;color:#8e2c2c}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.positive{color:#16704e;font-weight:700}.negative{color:#a73535;font-weight:700}
+.hidden{display:none!important}.step{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin-bottom:10px}.dot{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;font-weight:700}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:0 16px 25px}
+@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.metrics{grid-template-columns:1fr 1fr}.player{grid-template-columns:1fr 1fr}.player .name{grid-column:1/-1}.player .remove{grid-column:2;justify-self:end}.player .field{min-width:0}}
+@media(max-width:420px){.grid{grid-template-columns:1fr}.card{padding:15px}th,td{padding:8px 5px;font-size:12px}}
+@media print{body{background:#fff}.no-print,header p{display:none!important}.card{box-shadow:none;break-inside:avoid}.card{border:1px solid #bbb}main{max-width:none;padding:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>♠ Poker Cash Tracker</h1><p>Record buy-ins, reconcile the cash and calculate player-to-player settlements.</p></div></header>
+<main>
+<section class="card">
+ <div class="step"><span class="dot">1</span><b>Session setup</b></div>
+ <div class="grid">
+  <div class="field"><label for="sessionDate">Session date</label><input id="sessionDate" type="date"></div>
+  <div class="field"><label for="currency">Currency</label><select id="currency"><option value="CAD">CAD – Canadian dollar</option><option value="USD">USD – US dollar</option><option value="INR">INR – Indian rupee</option><option value="EUR">EUR – Euro</option><option value="GBP">GBP – Pound sterling</option><option value="AUD">AUD – Australian dollar</option></select></div>
+  <div class="field"><label for="playerCount">Number of players</label><input id="playerCount" type="number" min="2" max="30" value="4"></div>
+ </div>
+ <div class="actions no-print"><button class="secondary" id="makePlayers">Set player count</button></div>
+</section>
+<section class="card">
+ <div class="step"><span class="dot">2</span><b>Player cash details</b></div>
+ <p class="sub">Enter each player's total cash received from the bank, including all rebuys, and the cash they have at the end. Use the same currency throughout.</p>
+ <div id="players" class="players"></div>
+ <div class="actions no-print"><button class="secondary" id="addPlayer">＋ Add player</button><button class="primary" id="calculate">Calculate reconciliation</button></div>
+</section>
+<section class="card hidden" id="results">
+ <div class="step"><span class="dot">3</span><b>Cash reconciliation</b></div>
+ <div class="metrics">
+  <div class="metric"><small>Total taken from bank</small><strong id="totalTaken">—</strong></div>
+  <div class="metric"><small>Total cash left</small><strong id="totalLeft">—</strong></div>
+  <div class="metric"><small>Bank discrepancy</small><strong id="difference">—</strong></div>
+  <div class="metric"><small>Adjusted settlement pool</small><strong id="pool">—</strong></div>
+ </div>
+ <div id="reconMessage" class="notice info"></div>
+ <h2 style="margin-top:18px">Player summary</h2>
+ <div style="overflow-x:auto"><table><thead><tr><th>Player</th><th class="num">Taken</th><th class="num">Cash left</th><th class="num">Raw net</th><th class="num">Adjusted net</th></tr></thead><tbody id="summaryBody"></tbody></table></div>
+</section>
+<section class="card hidden" id="settlement">
+ <div class="step"><span class="dot">4</span><b>Who pays whom</b></div>
+ <p class="sub">Payments are matched to minimize the number of transfers. Mark each transfer as paid after it is completed.</p>
+ <div id="settlementMessage" class="notice good"></div>
+ <div style="overflow-x:auto"><table><thead><tr><th>From</th><th>To</th><th class="num">Amount</th><th class="no-print">Status</th></tr></thead><tbody id="paymentsBody"></tbody></table></div>
+ <div id="noPayments" class="notice info hidden">No player-to-player payments are required after reconciliation.</div>
+ <div class="actions no-print"><button class="primary" id="exportCsv">Export CSV</button><button class="secondary" id="print">Print / Save PDF</button><button class="ghost" id="reset">New session</button></div>
+</section>
+<section class="card">
+ <h2>How the discrepancy adjustment works</h2>
+ <p style="margin:0 0 8px">The tracker compares total cash taken from the bank with total cash remaining. Any difference is shown clearly and is not silently assigned to a player.</p>
+ <ul style="margin:0;padding-left:20px">
+  <li>If cash remaining is <b>higher</b> than cash taken, the excess is deducted proportionally from players with positive net balances.</li>
+  <li>If cash remaining is <b>lower</b> than cash taken, the shortage is deducted proportionally from the amounts losing players owe, so the settlement does not collect money that is missing.</li>
+ </ul>
+ <div class="notice warn">Important: This adjustment balances player-to-player transfers; it does not identify where missing or extra cash came from. Review the discrepancy and correct any recording errors before confirming payments.</div>
+</section>
+</main>
+<footer>Session data stays in this browser tab. Export the CSV or print the report if you need a record. Refreshing or closing the tab may clear entered data.</footer>
+<script>
+const $ = id => document.getElementById(id);
+let lastReport = null;
+const today = new Date(); $('sessionDate').value = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+function money(n){const c=$('currency').value;return new Intl.NumberFormat(undefined,{style:'currency',currency:c,maximumFractionDigits:2}).format(n);}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function addPlayer(name='',taken='',left=''){
+ const row=document.createElement('div');row.className='player';
+ row.innerHTML=`<div class="field name"><label>Player name</label><input class="pname" type="text" placeholder="Enter name" value="${esc(name)}" maxlength="50"></div>
+ <div class="field"><label>Money taken from bank</label><input class="taken" type="number" min="0" step="0.01" placeholder="0.00" value="${taken}"></div>
+ <div class="field"><label>Money left after play</label><input class="left" type="number" min="0" step="0.01" placeholder="0.00" value="${left}"></div>
+ <button class="remove no-print" type="button" aria-label="Remove player">Remove</button>`;
+ row.querySelector('.remove').addEventListener('click',()=>{row.remove();$('playerCount').value=document.querySelectorAll('.player').length;});
+ $('players').appendChild(row);
+}
+function buildPlayers(){let n=Number($('playerCount').value);if(!Number.isInteger(n)||n<2||n>30){alert('Enter a whole number of players between 2 and 30.');return;}
+ $('players').innerHTML='';for(let i=0;i<n;i++)addPlayer();$('results').classList.add('hidden');$('settlement').classList.add('hidden');lastReport=null;}
+$('makePlayers').onclick=buildPlayers;$('addPlayer').onclick=()=>{if(document.querySelectorAll('.player').length>=30){alert('Maximum 30 players.');return;}addPlayer();$('playerCount').value=document.querySelectorAll('.player').length;};
+function calculate(){
+ const rows=[...document.querySelectorAll('.player')];if(rows.length<2){alert('Add at least two players.');return;}
+ const names=new Set();const players=[];
+ for(const r of rows){const name=r.querySelector('.pname').value.trim();const taken=Number(r.querySelector('.taken').value);const left=Number(r.querySelector('.left').value);
+  if(!name){alert('Enter a name for every player.');r.querySelector('.pname').focus();return;}
+  if(names.has(name.toLowerCase())){alert('Player names must be unique.');r.querySelector('.pname').focus();return;}names.add(name.toLowerCase());
+  if(r.querySelector('.taken').value===''||r.querySelector('.left').value===''||!Number.isFinite(taken)||!Number.isFinite(left)||taken<0||left<0){alert('Enter valid non-negative amounts for every player.');return;}
+  players.push({name,taken,left,raw:left-taken,adjusted:left-taken});
+ }
+ const totalTaken=players.reduce((s,p)=>s+p.taken,0),totalLeft=players.reduce((s,p)=>s+p.left,0),diff=totalLeft-totalTaken;
+ const credits=players.filter(p=>p.raw>0),debits=players.filter(p=>p.raw<0);
+ const creditTotal=credits.reduce((s,p)=>s+p.raw,0),debitTotal=debits.reduce((s,p)=>s-p.raw,0);
+ // Remove the imbalance from the side that exceeds the other, proportionally.
+ if(diff>0&&creditTotal>0){for(const p of credits)p.adjusted=p.raw*(Math.max(0,creditTotal-diff)/creditTotal);}
+ else if(diff<0&&debitTotal>0){for(const p of debits)p.adjusted=p.raw*(Math.max(0,debitTotal+diff)/debitTotal);}
+ // Normalize tiny floating point residuals, then match exact totals.
+ const adjCredits=players.filter(p=>p.adjusted>0).reduce((s,p)=>s+p.adjusted,0);
+ const adjDebits=players.filter(p=>p.adjusted<0).reduce((s,p)=>s-p.adjusted,0);
+ const target=Math.min(adjCredits,adjDebits);
+ if(adjCredits>0)players.filter(p=>p.adjusted>0).forEach(p=>p.adjusted=p.adjusted*target/adjCredits);
+ if(adjDebits>0)players.filter(p=>p.adjusted<0).forEach(p=>p.adjusted=p.adjusted*target/adjDebits);
+ const pool=target;
+ const debtors=players.filter(p=>p.adjusted<0).map(p=>({name:p.name,amount:-p.adjusted}));
+ const creditors=players.filter(p=>p.adjusted>0).map(p=>({name:p.name,amount:p.adjusted}));
+ const payments=[];let i=0,j=0;
+ while(i<debtors.length&&j<creditors.length){const amt=Math.min(debtors[i].amount,creditors[j].amount);if(amt>0.005)payments.push({from:debtors[i].name,to:creditors[j].name,amount:amt,paid:false});debtors[i].amount-=amt;creditors[j].amount-=amt;if(debtors[i].amount<0.005)i++;if(creditors[j].amount<0.005)j++;}
+ lastReport={date:$('sessionDate').value,currency:$('currency').value,players,totalTaken,totalLeft,diff,pool,payments};
+ render(lastReport);
+}
+function render(r){
+ $('results').classList.remove('hidden');$('settlement').classList.remove('hidden');
+ $('totalTaken').textContent=money(r.totalTaken);$('totalLeft').textContent=money(r.totalLeft);
+ $('difference').textContent=(r.diff>0?'+':'')+money(r.diff);$('pool').textContent=money(r.pool);
+ const msg=r.diff>0?`Excess cash: ${money(r.diff)}. This amount has been deducted proportionally from players with positive net balances.`:r.diff<0?`Cash shortage: ${money(-r.diff)}. The shortage has been deducted proportionally from losing players' amounts owed, so no missing cash is collected.`:'The cash taken and cash remaining match. No discrepancy adjustment is needed.';
+ $('reconMessage').textContent=msg;$('reconMessage').className='notice '+(Math.abs(r.diff)<0.005?'good':'warn');
+ $('summaryBody').innerHTML=r.players.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${money(p.taken)}</td><td class="num">${money(p.left)}</td><td class="num ${p.raw>=0?'positive':'negative'}">${p.raw>0?'+':''}${money(p.raw)}</td><td class="num ${p.adjusted>=0?'positive':'negative'}">${p.adjusted>0?'+':''}${money(p.adjusted)}</td></tr>`).join('');
+ $('settlementMessage').textContent=`Total player-to-player transfers: ${money(r.pool)} across ${r.payments.length} payment${r.payments.length===1?'':'s'}. Adjusted balances sum to zero.`;
+ $('paymentsBody').innerHTML=r.payments.map((p,k)=>`<tr><td>${esc(p.from)}</td><td>${esc(p.to)}</td><td class="num">${money(p.amount)}</td><td class="no-print"><label><input type="checkbox" data-payment="${k}" ${p.paid?'checked':''}> Paid</label></td></tr>`).join('');
+ $('noPayments').classList.toggle('hidden',r.payments.length!==0);
+ $('paymentsBody').querySelectorAll('input[data-payment]').forEach(cb=>cb.addEventListener('change',e=>{r.payments[Number(e.target.dataset.payment)].paid=e.target.checked;}));
+}
+$('calculate').onclick=calculate;
+$('currency').onchange=()=>{if(lastReport){lastReport.currency=$('currency').value;render(lastReport);}};
+$('print').onclick=()=>window.print();
+$('reset').onclick=()=>{if(confirm('Clear this session and start again?')){buildPlayers();$('sessionDate').value=new Date().toISOString().slice(0,10);}};
+$('exportCsv').onclick=()=>{
+ if(!lastReport)return;const r=lastReport,lines=[['Poker Cash Tracker'],['Date',r.date],['Currency',r.currency],[],['Player','Taken from bank','Cash left','Raw net','Adjusted net'],...r.players.map(p=>[p.name,p.taken,p.left,p.raw,p.adjusted]),[],['Total taken',r.totalTaken],['Total cash left',r.totalLeft],['Discrepancy',r.diff],['Adjusted settlement pool',r.pool],[],['From','To','Amount','Paid'],...r.payments.map(p=>[p.from,p.to,p.amount,p.paid?'Yes':'No'])];
+ const csv=lines.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`poker-session-${r.date||'report'}.csv`;a.click();URL.revokeObjectURL(a.href);
+};
+buildPlayers();
+</script>
+</body>
+</html>
